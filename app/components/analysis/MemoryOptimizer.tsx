@@ -15,13 +15,13 @@ interface MemoryOptimizerProps {
 export function MemoryOptimizer({ metrics }: MemoryOptimizerProps) {
   const [recommendations, setRecommendations] = useState<MemoryRecommendation[]>([])
   const chatInitialized = useRef(false)
-  
+
   const { messages, isLoading, error, append } = useChat()
 
   useEffect(() => {
     const getRecommendations = async () => {
       if (chatInitialized.current) return
-      
+
       try {
         chatInitialized.current = true
         await append({
@@ -35,12 +35,20 @@ export function MemoryOptimizer({ metrics }: MemoryOptimizerProps) {
           Format: "- **[High/Medium/Low]**: Your recommendation here"`,
         })
       } catch (err) {
+        console.error("Failed to get AI recommendations:", err)
         setRecommendations(getBasicRecommendations(metrics))
       }
     }
 
     getRecommendations()
   }, [metrics, append])
+
+  // Fallback for when useChat encounters an error after initialization
+  useEffect(() => {
+    if (error) {
+      setRecommendations(getBasicRecommendations(metrics))
+    }
+  }, [error, metrics])
 
   useEffect(() => {
     if (messages.length > 0) {
@@ -51,14 +59,14 @@ export function MemoryOptimizer({ metrics }: MemoryOptimizerProps) {
           const severityMatch = line.match(/\*\*(high|medium|low)\*\*/i)
           const severity = (severityMatch?.[1].toLowerCase() || 'medium') as 'high' | 'medium' | 'low'
           const message = line.replace(/\*\*\w+\*\*:?/, '').trim()
-          
+
           return {
             message,
             severity,
             type: 'ai'
           }
         })
-        
+
         setRecommendations(parsedRecommendations)
       }
     }
@@ -74,7 +82,11 @@ export function MemoryOptimizer({ metrics }: MemoryOptimizerProps) {
       </CardHeader>
       <CardContent>
         {error && (
-          <p className="text-sm text-red-500 mb-4">{error.message}</p>
+          <div className="mb-4 rounded-md bg-yellow-50 dark:bg-yellow-900/20 p-3">
+            <p className="text-sm text-yellow-800 dark:text-yellow-200">
+              
+            </p>
+          </div>
         )}
         <ScrollArea className="h-[300px]">
           <div className="space-y-2 pr-4">
@@ -87,7 +99,7 @@ export function MemoryOptimizer({ metrics }: MemoryOptimizerProps) {
                 ) : (
                   <Info className="h-4 w-4 text-blue-500 shrink-0 mt-0.5" />
                 )}
-                <Markdown 
+                <Markdown
                   className="text-sm prose dark:prose-invert max-w-none prose-p:leading-relaxed prose-p:my-0"
                 >
                   {rec.message}
@@ -135,4 +147,4 @@ function getBasicRecommendations(metrics: MemoryMetrics): MemoryRecommendation[]
   }
 
   return recommendations
-} 
+}
